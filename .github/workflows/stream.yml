@@ -9,71 +9,62 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install ffmpeg and curl
+      - name: Install FFmpeg
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg curl
+          sudo apt-get install -y -qq ffmpeg
 
-      - name: Check stream availability via proxy
-        env:
-          STREAM_URL: ${{ secrets.STREAM_URL }}
-          STREAM_PROXY: ${{ secrets.STREAM_PROXY }}
+      - name: Configure stream
         run: |
-          set -e
-          if [ -z "$STREAM_URL" ]; then
-            echo "STREAM_URL is missing"
-            exit 1
-          fi
+          echo "STREAM_URL=http://xtreme.ink/live/ebff16638e4e/41312ff0f4/2153054.ts" >> "$GITHUB_ENV"
+          echo "RTMP_URL=rtmps://dc4-1.rtmp.t.me/s/4462046772:lxSekoNvb9ly222yW_r4fw" >> "$GITHUB_ENV"
 
-          PROXY_ARGS=()
-          if [ -n "$STREAM_PROXY" ]; then
-            PROXY_ARGS+=(--proxy "$STREAM_PROXY")
-          fi
-
-          curl -sS -I -L \
-            -A "VLC/3.0.20 LibVLC/3.0.20" \
-            "${PROXY_ARGS[@]}" \
-            --max-time 15 \
-            "$STREAM_URL" | head -n 15
-
-      - name: Run live stream to Telegram
-        env:
-          STREAM_URL: ${{ secrets.STREAM_URL }}
-          STREAM_PROXY: ${{ secrets.STREAM_PROXY }}
-          RTMP_URL: ${{ secrets.RTMP_URL }}
-          STREAM_KEY: ${{ secrets.STREAM_KEY }}
-          http_proxy: ${{ secrets.STREAM_PROXY }}
-          https_proxy: ${{ secrets.STREAM_PROXY }}
+      - name: Test IPTV stream
         run: |
-          MAX_RETRIES=3
-          RETRY=0
+          echo "Testing IPTV connection..."
 
-          while [ "$RETRY" -lt "$MAX_RETRIES" ]; do
-            echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) — запуск ffmpeg (попытка $((RETRY + 1))/$MAX_RETRIES) ==="
+          ffmpeg -hide_banner -loglevel info \
+            -rw_timeout 15000000 \
+            -i "$STREAM_URL" \
+            -t 10 \
+            -map 0:v:0 \
+            -map 0:a:0? \
+            -f null -
 
-            set +e
-            ffmpeg -nostdin -loglevel warning \
-              -user_agent "VLC/3.0.20 LibVLC/3.0.20" \
-              -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 \
+          echo "IPTV test successful."
+
+      - name: Stream to Telegram
+        run: |
+          echo "Starting Telegram live stream..."
+
+          while true; do
+            ffmpeg -nostdin -hide_banner \
+              -loglevel info \
+              -stats_period 2 \
+              -rw_timeout 15000000 \
+              -reconnect 1 \
+              -reconnect_streamed 1 \
+              -reconnect_delay_max 5 \
               -i "$STREAM_URL" \
-              -c:v libx264 -preset veryfast -b:v 2500k -maxrate 2500k -bufsize 5000k \
-              -pix_fmt yuv420p -g 60 \
-              -c:a aac -b:a 128k -ar 44100 \
-              -f flv "${RTMP_URL%/}/${STREAM_KEY}"
-            EXIT_CODE=$?
-            set -e
+              -map 0:v:0 \
+              -map 0:a:0? \
+              -vf "scale=-2:720,fps=30" \
+              -c:v libx264 \
+              -preset veryfast \
+              -b:v 2500k \
+              -maxrate 2500k \
+              -bufsize 5000k \
+              -g 60 \
+              -keyint_min 60 \
+              -sc_threshold 0 \
+              -pix_fmt yuv420p \
+              -c:a aac \
+              -b:a 128k \
+              -ar 44100 \
+              -ac 2 \
+              -f flv \
+              "$RTMP_URL"
 
-            echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) — ffmpeg завершился с кодом $EXIT_CODE ==="
-
-            RETRY=$((RETRY + 1))
-            if [ "$RETRY" -lt "$MAX_RETRIES" ]; then
-              echo "Пауза 5 сек перед перезапуском..."
-              sleep 5
-            fi
+            echo "FFmpeg stopped. Restarting in 10 seconds..."
+            sleep 10
           done
-
-          echo "Превышено число попыток ($MAX_RETRIES), завершаем работу."
-          exit 1
