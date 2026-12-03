@@ -1,3 +1,4 @@
+
 name: Telegram Live Stream
 
 on:
@@ -16,7 +17,7 @@ jobs:
 
       - name: Configure stream
         run: |
-          echo "STREAM_URL=http://xtreme.ink/live/ebff16638e4e/41312ff0f4/2153054.ts" >> "$GITHUB_ENV"
+          echo "STREAM_URL=http://line.xtremehdplus.org/live/15549db7a7/12f9042098ce/317036.ts" >> "$GITHUB_ENV"
           echo "RTMP_URL=rtmps://dc4-1.rtmp.t.me/s/4462046772:lxSekoNvb9ly222yW_r4fw" >> "$GITHUB_ENV"
 
       - name: Test IPTV stream
