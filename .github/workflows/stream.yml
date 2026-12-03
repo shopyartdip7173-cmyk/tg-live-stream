@@ -3,6 +3,12 @@ name: Telegram Live Stream
 
 on:
   workflow_dispatch:
+    inputs:
+      channel_id:
+        description: 'Введите ID канала'
+        required: true
+        default: '317036'
+        type: string
 
 jobs:
   stream:
@@ -17,7 +23,7 @@ jobs:
 
       - name: Configure stream
         run: |
-          echo "STREAM_URL=http://line.xtremehdplus.org/live/15549db7a7/12f9042098ce/317036.ts" >> "$GITHUB_ENV"
+          echo "STREAM_URL=http://line.xtremehdplus.org/live/15549db7a7/12f9042098ce/${{ inputs.channel_id }}.ts" >> "$GITHUB_ENV"
           echo "RTMP_URL=rtmps://dc4-1.rtmp.t.me/s/4462046772:lxSekoNvb9ly222yW_r4fw" >> "$GITHUB_ENV"
 
       - name: Test IPTV stream
