@@ -1,71 +1,52 @@
 
-name: Telegram Live Stream
+@echo off
+chcp 65001 >nul
+setlocal
 
-on:
-  workflow_dispatch:
+title IPTV to Telegram
 
-jobs:
-  stream:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
+set "USER=15549db7a7"
+set "PASS=12f9042098ce"
+set "CHANNEL_ID=317036"
 
-    steps:
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+set "SRC=http://line.xtremehdplus.org/live/%USER%/%PASS%/%CHANNEL_ID%.ts"
+set "DST=rtmps://dc4-1.rtmp.t.me/s/4462046772:lxSekoNvb9ly222yW_r4fw"
 
-      - name: Configure stream
-        run: |
-          echo "STREAM_URL=http://line.xtremehdplus.org/live/15549db7a7/12f9042098ce/317036.ts" >> "$GITHUB_ENV"
-          echo "RTMP_URL=rtmps://dc4-1.rtmp.t.me/s/4462046772:lxSekoNvb9ly222yW_r4fw" >> "$GITHUB_ENV"
+:START
+echo.
+echo [%DATE% %TIME%] Connecting to IPTV...
+echo Server: line.xtremehdplus.org
+echo Channel: %CHANNEL_ID%
+echo Starting Telegram stream...
+echo.
 
-      - name: Test IPTV stream
-        run: |
-          echo "Testing IPTV connection..."
+ffmpeg -hide_banner -loglevel info -stats_period 2 ^
+  -reconnect 1 ^
+  -reconnect_streamed 1 ^
+  -reconnect_delay_max 5 ^
+  -rw_timeout 15000000 ^
+  -re ^
+  -i "%SRC%" ^
+  -map 0:v:0 ^
+  -map 0:a:0? ^
+  -vf "scale=-2:720,fps=30" ^
+  -c:v libx264 ^
+  -preset veryfast ^
+  -b:v 2500k ^
+  -maxrate 2500k ^
+  -bufsize 5000k ^
+  -g 60 ^
+  -keyint_min 60 ^
+  -sc_threshold 0 ^
+  -pix_fmt yuv420p ^
+  -c:a aac ^
+  -b:a 128k ^
+  -ar 44100 ^
+  -ac 2 ^
+  -f flv ^
+  "%DST%"
 
-          ffmpeg -hide_banner -loglevel info \
-            -rw_timeout 15000000 \
-            -i "$STREAM_URL" \
-            -t 10 \
-            -map 0:v:0 \
-            -map 0:a:0? \
-            -f null -
-
-          echo "IPTV test successful."
-
-      - name: Stream to Telegram
-        run: |
-          echo "Starting Telegram live stream..."
-
-          while true; do
-            ffmpeg -nostdin -hide_banner \
-              -loglevel info \
-              -stats_period 2 \
-              -rw_timeout 15000000 \
-              -reconnect 1 \
-              -reconnect_streamed 1 \
-              -reconnect_delay_max 5 \
-              -i "$STREAM_URL" \
-              -map 0:v:0 \
-              -map 0:a:0? \
-              -vf "scale=-2:720,fps=30" \
-              -c:v libx264 \
-              -preset veryfast \
-              -b:v 2500k \
-              -maxrate 2500k \
-              -bufsize 5000k \
-              -g 60 \
-              -keyint_min 60 \
-              -sc_threshold 0 \
-              -pix_fmt yuv420p \
-              -c:a aac \
-              -b:a 128k \
-              -ar 44100 \
-              -ac 2 \
-              -f flv \
-              "$RTMP_URL"
-
-            echo "FFmpeg stopped. Restarting in 10 seconds..."
-            sleep 10
-          done
+echo.
+echo FFmpeg stopped. Restarting in 15 seconds...
+timeout /t 15 /nobreak >nul
+goto START
