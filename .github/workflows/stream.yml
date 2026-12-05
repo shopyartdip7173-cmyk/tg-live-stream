@@ -24,7 +24,7 @@ jobs:
       - name: Configure stream
         run: |
           echo "STREAM_URL=http://line.xtremehdplus.org/live/15549db7a7/12f9042098ce/${{ inputs.channel_id }}.ts" >> "$GITHUB_ENV"
-          echo "RTMP_URL=rtmps://dc4-1.rtmp.t.me/s/4462046772:lxSekoNvb9ly222yW_r4fw" >> "$GITHUB_ENV"
+          echo "RTMP_URL=rtmps://dc4-1.rtmp.t.me/s/3643827265:48Aq2uaZlVlMjQL1olpTOQ" >> "$GITHUB_ENV"
 
       - name: Test IPTV stream
         run: |
