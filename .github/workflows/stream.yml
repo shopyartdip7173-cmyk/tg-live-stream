@@ -13,10 +13,13 @@ jobs:
   stream:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+
     env:
       CHANNEL_ID: ${{ inputs.channel_id }}
-      STREAM_BASE: http://line.xtremehdplus.org/live/15549db7a7/12f9042098ce
-      RTMP_URL: rtmps://dc4-1.rtmp.t.me/s/4462046772:lxSekoNvb9ly222yW_r4fw
+      IPTV_HOST: line.xtremehdplus.org
+      IPTV_USER: ${{ secrets.IPTV_USER }}
+      IPTV_PASS: ${{ secrets.IPTV_PASS }}
+      RTMP_URL: ${{ secrets.TELEGRAM_RTMP_URL }}
 
     steps:
       - name: Install FFmpeg
@@ -25,36 +28,49 @@ jobs:
           sudo apt-get install -y -qq ffmpeg
 
       - name: Mask secrets in logs
+        shell: bash
         run: |
+          echo "::add-mask::$IPTV_USER"
+          echo "::add-mask::$IPTV_PASS"
           echo "::add-mask::$RTMP_URL"
-          echo "::add-mask::$STREAM_BASE"
-          echo "::add-mask::15549db7a7"
-          echo "::add-mask::12f9042098ce"
-          echo "::add-mask::lxSekoNvb9ly222yW_r4fw"
 
       - name: Test IPTV stream
+        shell: bash
         run: |
-          echo "::add-mask::$RTMP_URL"
-          echo "::add-mask::$STREAM_BASE"
+          set -e
+
+          STREAM_URL="http://${IPTV_HOST}/live/${IPTV_USER}/${IPTV_PASS}/${CHANNEL_ID}.ts"
+
+          echo "::add-mask::$STREAM_URL"
+
+          echo "Testing IPTV stream..."
+
           ffmpeg -hide_banner -loglevel warning \
             -rw_timeout 15000000 \
-            -i "$STREAM_BASE/$CHANNEL_ID.ts" \
+            -i "$STREAM_URL" \
             -t 10 -map 0:v:0 -map 0:a:0? -f null -
+
           echo "IPTV test successful."
 
       - name: Stream to Telegram
+        shell: bash
         run: |
-          echo "::add-mask::$RTMP_URL"
-          echo "::add-mask::$STREAM_BASE"
+          STREAM_URL="http://${IPTV_HOST}/live/${IPTV_USER}/${IPTV_PASS}/${CHANNEL_ID}.ts"
+
+          echo "::add-mask::$STREAM_URL"
+
           set +e
+
           echo "Starting Telegram live stream..."
+
           while true; do
+
             ffmpeg -nostdin -hide_banner \
               -loglevel info -stats_period 10 \
               -fflags +genpts+discardcorrupt \
               -rw_timeout 15000000 \
               -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 \
-              -i "$STREAM_BASE/$CHANNEL_ID.ts" \
+              -i "$STREAM_URL" \
               -map 0:v:0 -map 0:a:0? \
               -vf "scale=-2:720,fps=30" \
               -c:v libx264 -preset superfast \
@@ -64,6 +80,10 @@ jobs:
               -c:a aac -b:a 128k -ar 44100 -ac 2 \
               -f flv "$RTMP_URL"
 
-            echo "FFmpeg stopped (code $?). Restarting in 10 seconds..."
+            EXIT_CODE=$?
+
+            echo "FFmpeg stopped (code $EXIT_CODE). Restarting in 10 seconds..."
+
             sleep 10
+
           done
