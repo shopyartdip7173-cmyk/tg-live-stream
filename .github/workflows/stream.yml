@@ -108,7 +108,7 @@ jobs:
             LAST_POS=""
             LAST_MOVE=$SECONDS
 
-            ffmpeg -nostdin -hide_banner -loglevel warning \
+            ffmpeg -nostdin -hide_banner -loglevel warning -stats \
               -stats_period 5 -progress "$PROGRESS" \
               "${INPUT_OPTS[@]}" \
               -fflags +genpts+discardcorrupt \
