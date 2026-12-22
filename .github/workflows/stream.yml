@@ -115,7 +115,7 @@ jobs:
               -thread_queue_size 1024 \
               -i "$SOURCE" \
               -map 0:v:0 -map '0:a:0?' \
-              -c:v copy "${AUDIO_OPTS[@]}" \
+              -c:v libx264 -preset superfast -pix_fmt yuv420p -r 30 -vf scale=-2:720 -b:v 2500k -maxrate 2500k -bufsize 5000k -g 60 "${AUDIO_OPTS[@]}" \
               -max_interleave_delta 1000000 \
               -flvflags no_duration_filesize \
               -f flv "$RTMP_URL" &
